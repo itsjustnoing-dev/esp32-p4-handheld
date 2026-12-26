@@ -1,0 +1,108 @@
+// XPT2046 touch screen (same driver as the Boot Manager; the setup is in Boot Manager > Settings).
+// Wiring: T_CS = GPIO16, T_CLK = GPIO12, T_DIN = GPIO11, T_DO = GPIO13.
+#include "touch.h"
+#include "touchcore.h"
+#include "devtest.h"
+#include "input.h"
+#include "topbar.h"
+#include "lcd.h"
+#include "board.h"
+#include <string.h>
+#include <stdlib.h>
+#include "hub.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+
+static bool ok;
+
+// screen x = a*rx + b*ry + c, screen y = d*rx + e*ry + f
+typedef struct { float a, b, c, d, e, f; } cal_t;
+static cal_t cal;
+static bool calibrated, off;
+
+
+static void load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("touch", NVS_READONLY, &h) != ESP_OK) return;
+    size_t len = sizeof(cal);
+    calibrated = nvs_get_blob(h, "cal", &cal, &len) == ESP_OK && len == sizeof(cal);
+    uint8_t o = 0;
+    nvs_get_u8(h, "off", &o);
+    off = o;
+    nvs_close(h);
+}
+
+
+bool touch_init(void)
+{
+    ok = true;                              // the touch chip is on the S3 hub: hub.c brings its readings
+    nvs_flash_init();   // (the calibration is saved there; fine if it was started already)
+    load();
+    if (ok && calibrated) topbar_nav_setup(EV_BACK, false);   // the phone buttons (Settings) work with touch
+    return ok;
+}
+
+static bool touch_enabled(void) { return ok && calibrated && !off; }
+bool touch_ready(void) { return touch_enabled(); }
+void touch_reload(void) { load(); }
+
+static bool touch_raw(int *rx, int *ry)
+{
+    if (!ok) return false;
+    return hub_touch_raw(rx, ry);   // the careful reading (common/touchcore.h)
+}
+
+static bool calc_point(int *x, int *y)
+{
+    if (devtest_touch(x, y)) return true;             // (the PC or the web page taps)
+    // the joystick cursor with its button down acts like a finger (its point is already in screen pixels)
+    {
+        int cx, cy;
+        bool down;
+        if (hub_cursor(&cx, &cy, &down) && down) { *x = cx; *y = cy; return true; }
+    }
+    if (!touch_enabled()) return false;
+    int rx, ry;
+    if (!touch_raw(&rx, &ry)) return false;
+    int sx = (int)(cal.a * rx + cal.b * ry + cal.c);
+    int sy = (int)(cal.d * rx + cal.e * ry + cal.f);
+    sx = sx < 0 ? 0 : sx >= SCREEN_W ? SCREEN_W - 1 : sx;
+    sy = sy < 0 ? 0 : sy >= SCREEN_H ? SCREEN_H - 1 : sy;
+    tc_flip(&sx, &sy);
+    // the screen standing tall: turn the point the same way as the picture
+    int r = lcd_rotation();
+    if (r == 1) { *x = SCREEN_H - 1 - sy; *y = sx; }
+    else if (r == 2) { *x = sy; *y = SCREEN_W - 1 - sx; }
+    else { *x = sx; *y = sy; }
+    return true;
+}
+
+// every reading of the screen goes through here: a tap on the phone buttons at the bottom (Settings) is
+// back / home / recent apps, whichever way the program reads the touch screen
+static bool read_point(int *x, int *y)
+{
+    static tc_tap_t nav;
+    int tx, ty;
+    bool down = calc_point(x, y);
+    bool zone = down && topbar_nav_zone(*x, *y);
+    if (tc_tap_feed(&nav, zone, *x, *y, &tx, &ty)) topbar_nav_tap(tx, ty);
+    return down;
+}
+
+bool touch_read(int *x, int *y)
+{
+    if (!read_point(x, y)) return false;
+    return !topbar_nav_zone(*x, *y);   // the phone buttons at the bottom (Settings) are not the app's
+}
+
+bool touch_tap(int *x, int *y)
+{
+    static tc_tap_t t;
+    int px, py;
+    bool down = read_point(&px, &py);
+    if (!tc_tap_feed(&t, down, px, py, x, y)) return false;   // a tap = the middle of its readings
+    if (topbar_nav_zone(*x, *y)) return false;                  // that was for the phone buttons
+    return true;
+}
+

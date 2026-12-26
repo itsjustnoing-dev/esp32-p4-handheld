@@ -1,0 +1,66 @@
+WIRING v6  -  ESP32-P4-NANO (brain, sound, SD) + GOOUUU ESP32-S3-CAM (screen, touch, joystick, motion, camera)
+=========================================================================================================
+
+S3 BOARD (the "hub")
+--------------------
+ILI9341 screen                     S3 pin
+  VCC                              3V3
+  GND                              GND
+  CS                               GPIO47
+  RESET                            3V3   (tied high, the firmware resets the screen with a command)
+  DC                               GPIO48   (*1)
+  SDI / MOSI                       GPIO21
+  SCK                              GPIO14
+  LED (backlight)                  GPIO41   (PWM: brightness)
+  SDO / MISO                       GPIO38   (*2)
+Touch (on the same screen board)
+  T_CLK                            GPIO14   (shared with SCK)
+  T_CS                             GPIO39   (*2)
+  T_DIN                            GPIO21   (shared with MOSI)
+  T_DO                             GPIO38   (shared with MISO)
+  T_IRQ                            not connected
+Joystick (powered from 3V3!)
+  VRx                              GPIO1
+  VRy                              GPIO2
+  SW                               GPIO40   (*2)
+  +5V pin of the joystick          3V3
+MPU-6050 motion sensor
+  SDA                              GPIO42
+  SCL                              GPIO3
+  VCC / GND                        3V3 / GND
+Camera (OV2640 / OV3660 on the board)   GPIO 4-13, 15-18 are the camera's: don't use them.
+Don't pull GPIO 0, 45, 46 high while starting.
+
+THE LINK BETWEEN THE TWO BOARDS (3 wires)
+-----------------------------------------
+  S3 GPIO43 (TX)   ->  P4 GPIO32 (RX)     (*3)
+  S3 GPIO44 (RX)   <-  P4 GPIO33 (TX)     (*3)
+  S3 GND           --  P4 GND
+
+P4 BOARD
+--------
+4x4 keypad (looking at the keypad, the 8 wires left to right: rows 1-4, then columns 1-4)
+  Row 1 (1 2 3 A)                  GPIO2
+  Row 2 (4 5 6 B)                  GPIO3
+  Row 3 (7 8 9 C)                  GPIO4
+  Row 4 (* 0 # D)                  GPIO5
+  Column 1 (1 4 7 *)               GPIO6
+  Column 2 (2 5 8 0)               GPIO20
+  Column 3 (3 6 9 #)               GPIO21
+  Column 4 (A B C D)               GPIO22
+On the board itself: SD card slot (FAT32), ES8311 sound chip + speaker, microphone.
+Power: a power bank on the P4's USB-C. The S3 needs power too: its 5V pin from the P4's 5V pin (or its own USB).
+
+NOTES (things found in the boards' schematics, 2026-12-26)
+---------------------------------------------------------
+(*1) GPIO48 is also the S3 board's colored LED. It may flicker a little while the screen works: harmless.
+(*2) GPIO38 / 39 / 40 are also the S3 board's own SD slot: keep that slot EMPTY.
+(*3) The v6 sheet says P4 GPIO38 / GPIO37. Those two are the P4's USB-serial chip (CH343, its TXD / RXD, wired
+     straight to the pins). The chip drives GPIO38 all the time, so a wire from the S3 would fight it, and flashing
+     the P4 would be disturbed. Use GPIO32 / GPIO33 instead. (If the wires are on 38 / 37 anyway, the firmware
+     notices it and still works, but USB test commands on COM25 then stop working.)
+     On the S3, GPIO43 / 44 are also its USB-serial chip's pins (the "COM" USB port). They work for the link;
+     flash the S3 over its other USB port (marked "USB"). The S3 also listens on GPIO46 for the link: if GPIO44
+     gives trouble, move that wire to GPIO46.
+
+Check it: Home > Settings > Tests > Pin check, or the new Studio app "Sensor Lab".

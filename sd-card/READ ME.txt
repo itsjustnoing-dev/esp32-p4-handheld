@@ -1,0 +1,18 @@
+YOUR HANDHELD'S SD CARD
+=======================
+
+inputs      Drop new files here (from the PC). At the next start the device sorts them:
+              mp3 wav mid flac m4a ...  -> music
+              png jpg bmp gif ...       -> pictures
+              mp4                       -> videos (it asks: H.264 MP4 or MJPEG)
+            Videos it can't read go to inputs\need-pc (run pc\tools\convert-videos.ps1 on them).
+            Originals of converted videos go to inputs\originals. Nothing is deleted.
+apps        Apps you remove in the App Store are packed here as .zip files.
+            Install them again in the App Store: they come back from the zip.
+music       Songs for the Media Player.
+pictures    Photos (camera\), drawings (paint\, airdraw\) and your own pictures.
+videos      Videos for the Media Player. Camera videos are H.264 .mp4.
+texts       Notepad and Text Reader.
+recordings  Voice Recorder.
+mathmusic   Math Music songs.
+code        Python examples for Code Lab.

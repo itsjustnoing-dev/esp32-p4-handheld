@@ -1,0 +1,5 @@
+# The ESP32-S3-CAM "hub": screen, touch, joystick cursor, motion sensor and camera for the ESP32-P4 (see common/hub_proto.h)
+cmake_minimum_required(VERSION 3.16)
+set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(hub)
