@@ -240,7 +240,7 @@ static void no_mic(void)
 
 // ================================================================== Voice Recorder
 
-#define REC_DIR "/sd/recordings"
+#define REC_DIR "/sd/recordings/voice"
 #define REC_MAX 200
 #define REC_SECONDS 1800             // 30 minutes (about 80 MB)
 // no SD card: one recording of 2 minutes in the memory (gone when you leave the app)
@@ -432,7 +432,25 @@ void app_recorder(void)
 {
     mem_only = !sd_mount();
     mem_len = 0;
-    if (!mem_only) mkdir(REC_DIR, 0777);
+    if (!mem_only)
+    {
+        mkdir("/sd/recordings", 0777);
+        mkdir(REC_DIR, 0777);
+        // older recordings that lie loose in /sd/recordings move into voice/ (moved, never deleted)
+        DIR *d = opendir("/sd/recordings");
+        struct dirent *e;
+        char from[300], to[300];
+        while (d && (e = readdir(d)))
+        {
+            const char *dot = strrchr(e->d_name, '.');
+            if (e->d_name[0] == '.' || !dot || strcasecmp(dot, ".wav")) continue;
+            snprintf(from, sizeof(from), "/sd/recordings/%s", e->d_name);
+            snprintf(to, sizeof(to), REC_DIR "/%s", e->d_name);
+            struct stat st;
+            if (stat(to, &st) != 0) rename(from, to);
+        }
+        if (d) closedir(d);
+    }
     rec_scan();
     amp = score_load("rec_amp", AMP_AUTO);
     if (amp < 0 || amp >= AMP_N) amp = AMP_AUTO;

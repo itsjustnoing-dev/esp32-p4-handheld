@@ -42,7 +42,7 @@ static int by_name(const void *a, const void *b) { return strcasecmp(((const mc_
 
 int mc_find(mc_file_t *list, int max)
 {
-    static const char *const dirs[] = {"/sd", "/sd/music", "/sd/music", "/sd/midi", "/sd/mathmusic", "/sd/recordings", "/sd/sounds"};
+    static const char *const dirs[] = {"/sd", "/sd/music", "/sd/music", "/sd/midi", "/sd/mathmusic", "/sd/recordings", "/sd/recordings/voice", "/sd/sounds"};
     int n = 0;
     for (int d = 0; d < (int)(sizeof(dirs) / sizeof(dirs[0])) && n < max; d++)
     {

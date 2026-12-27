@@ -517,6 +517,22 @@ static void handle(uint8_t type, uint8_t seq, const uint8_t *d, int len)
     }
 }
 
+// read what came: wakes up at the first byte, then takes everything that is waiting (no waiting for a full buffer)
+static int read_now(uart_port_t u, uint8_t *b, int max, TickType_t wait)
+{
+    int n = uart_read_bytes(u, b, 1, wait);
+    if (n <= 0) return n;
+    size_t more = 0;
+    uart_get_buffered_data_len(u, &more);
+    if (more > (size_t)(max - 1)) more = max - 1;
+    if (more)
+    {
+        int m = uart_read_bytes(u, b + 1, more, 0);
+        if (m > 0) n += m;
+    }
+    return n;
+}
+
 typedef struct { uint8_t hdr[HUB_HDR]; int have, need; uint8_t *buf; } parser_t;
 static void feed(parser_t *p, const uint8_t *b, int n, int pin)
 {
@@ -567,11 +583,12 @@ static void rx_task(void *arg)
     static parser_t pm, pa;
     pm.buf = heap_caps_malloc(HUB_MAX_DATA + HUB_TAIL, MALLOC_CAP_INTERNAL);
     pa.buf = heap_caps_malloc(HUB_MAX_DATA + HUB_TAIL, MALLOC_CAP_SPIRAM);
+    // (uart_read_bytes(4096) waits the whole timeout when fewer bytes come: read_now wakes up at the first byte)
     uint8_t *b = heap_caps_malloc(4096, MALLOC_CAP_INTERNAL);
     bool alt = true;
     while (1)
     {
-        int n = uart_read_bytes(U_HUB, b, 4096, pdMS_TO_TICKS(alt ? 2 : 20));
+        int n = read_now(U_HUB, b, 4096, pdMS_TO_TICKS(alt ? 2 : 20));
         if (n > 0) feed(&pm, b, n, rx_pin == PIN_RX_V6 ? PIN_RX_V6 : PIN_RX);
         if (alt)
         {
@@ -604,27 +621,42 @@ static void set_baud(uint32_t b)
     uart_set_baudrate(U_HUB, b);
 }
 
-// a faster line: ask, switch, test. Bad -> back to the start speed (the hub goes back by itself after 2 s of silence)
+static int ping_test(int *bad)
+{
+    int good = 0;
+    uint32_t bad0 = bad_frames;
+    for (int k = 0; k < 8; k++) good += ping(100);
+    *bad = (int)(bad_frames - bad0);
+    return good;
+}
+
+// another speed: ask, switch, test. The hub's "OK" can get lost while it switches anyway, so the new speed is
+// always tested. Bad -> back to the start speed (the hub goes back by itself after 2 s of silence).
+// When even the start speed loses messages (long or loose wires), slower speeds are tried instead of faster ones.
 static void speed_up(void)
 {
-    static const uint32_t try[] = {5000000, 4000000, 3000000};
+    static const uint32_t fast[] = {5000000, 4000000, 3000000}, slow[] = {1000000, 500000, 230400};
+    int bad, good = ping_test(&bad);
+    ESP_LOGI(TAG, "link test at %d baud: %d of 8 answers, %d broken", HUB_BAUD_START, good, bad);
+    bool weak = good < 7 || bad > 1;
+    const uint32_t *list = weak ? slow : fast;
     for (int i = 0; i < 3; i++)
     {
-        uint32_t b = try[i];
+        uint32_t b = list[i];
         xSemaphoreTake(pong_sem, 0);
         send(HUB_BAUD, &b, 4);
-        if (xSemaphoreTake(pong_sem, pdMS_TO_TICKS(200)) != pdTRUE) return;
+        bool ok = xSemaphoreTake(pong_sem, pdMS_TO_TICKS(300)) == pdTRUE;
         set_baud(b);
         vTaskDelay(pdMS_TO_TICKS(20));
-        int good = 0;
-        uint32_t bad0 = bad_frames;
-        for (int k = 0; k < 8; k++) good += ping(60);
-        if (good >= 7 && bad_frames - bad0 <= 1) { ESP_LOGI(TAG, "link at %lu baud", (unsigned long)b); return; }
-        ESP_LOGW(TAG, "%lu baud: %d of 8 answers, trying slower", (unsigned long)b, good);
+        good = ping_test(&bad);
+        if (good >= 7 && bad <= 1) { ESP_LOGI(TAG, "link at %lu baud (%d broken)", (unsigned long)b, bad); return; }
+        ESP_LOGW(TAG, "%lu baud: %s, %d of 8 answers, %d broken: trying the next speed", (unsigned long)b, ok ? "hub said OK" : "no OK from the hub",
+                 good, bad);
         set_baud(HUB_BAUD_START);
         vTaskDelay(pdMS_TO_TICKS(2300));     // the hub goes back to the start speed after 2 s
-        if (!ping(200)) return;
+        if (!ping(200) && !ping(200)) { ESP_LOGW(TAG, "no answer at the start speed after the test"); return; }
     }
+    if (weak) ESP_LOGW(TAG, "the link wires lose messages even slowly: check the 3 link wires and GND");
 }
 
 static void link_task(void *arg)
@@ -667,7 +699,8 @@ static void link_task(void *arg)
         // nothing from the hub for 1.5 s: it restarted or a wire came off
         if (t - last_rx_us > 1500000)
         {
-            ESP_LOGW(TAG, "hub silent: looking for it again");
+            ESP_LOGW(TAG, "hub silent at %lu baud (broken messages so far: %lu): looking for it again", (unsigned long)baud,
+                     (unsigned long)bad_frames);
             connected = false;
             continue;
         }

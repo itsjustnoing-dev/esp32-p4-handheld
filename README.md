@@ -50,5 +50,9 @@ ESP-IDF 5.5.6 lives in `esp-idf-p4` (both chips).
 ```
 
 Flash the hub once, then the P4. Without the hub the P4 still runs, but has no screen.
+Everything is for Windows: `make.ps1` (PowerShell) and `make.bat` (double-click or cmd: `make flash COM25`).
+
+The hub has its own tests (Colors, Touch, Stick, Tilt, Camera, Turn): buttons on its screen while the P4
+is silent, or type `colors` / `touch` / `stick` / `tilt` / `camera` / `turn` into its USB port.
 
 The old version (one P4 with the screen wired to it, the S3 as camera only) is in `C:\backup\esp-allinone`.

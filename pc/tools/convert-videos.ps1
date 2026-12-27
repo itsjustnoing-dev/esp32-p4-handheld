@@ -1,7 +1,7 @@
 # Turns your videos into what the ESP32 Media Player plays (Windows; double-click "Convert videos (Windows).bat").
 #   The ESP32-P4 board:   VIDEO-IN\anything.mkv  ->  videos\anything.mp4    (H.264 picture + AAC sound, one small file)
 #   The old S3 board:     ... -Old                ->  videos\anything.mjpeg  (320x240 picture, 24 per second)
-#   ("Convert videos - OLD board (Windows).bat")      videos\anything.mp3    (the sound)
+#   ("Convert videos - MJPEG (Windows).bat")          videos\anything.mp3    (the sound)
 # Works in this folder on the PC AND copied onto the SD card itself (then the results go straight to \videos).
 # Videos that were already converted (and didn't change) are skipped.
 param(

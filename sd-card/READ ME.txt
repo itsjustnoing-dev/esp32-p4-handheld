@@ -7,12 +7,17 @@ inputs      Drop new files here (from the PC). At the next start the device sort
               mp4                       -> videos (it asks: H.264 MP4 or MJPEG)
             Videos it can't read go to inputs\need-pc (run pc\tools\convert-videos.ps1 on them).
             Originals of converted videos go to inputs\originals. Nothing is deleted.
+Sort files.bat   Double-click it on the PC: it sorts loose files (on the card and in inputs) into
+            music / pictures / texts / code / videos right away. MP4 videos stay in inputs for the device.
 apps        Apps you remove in the App Store are packed here as .zip files.
             Install them again in the App Store: they come back from the zip.
 music       Songs for the Media Player.
 pictures    Photos (camera\), drawings (paint\, airdraw\) and your own pictures.
-videos      Videos for the Media Player. Camera videos are H.264 .mp4.
+videos      Videos for the Media Player (from the PC / inputs).
 texts       Notepad and Text Reader.
-recordings  Voice Recorder.
+recordings  voice\      Voice Recorder (.wav)
+            video\      Camera videos (H.264 .mp4, also slow motion)
+            timelapse\  Time-lapse videos
+            The Media Player shows video\ and timelapse\ together with videos\.
 mathmusic   Math Music songs.
 code        Python examples for Code Lab.

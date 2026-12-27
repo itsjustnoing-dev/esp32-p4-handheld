@@ -1,7 +1,7 @@
 // The camera's video recorder: the live pictures from the hub (JPEG) become an H.264 .mp4 on the SD card,
 // with the microphone's sound (AAC) when that is switched on.
 //
-//   hub camera (JPEG 320x240) -> decode (esp_new_jpeg) -> P4 H.264 hardware encoder -> mp4w.c -> /sd/videos/VID_0001.mp4
+//   hub camera (JPEG 320x240) -> decode (esp_new_jpeg) -> P4 H.264 hardware encoder -> mp4w.c -> /sd/recordings/video/VID_0001.mp4
 //
 // Slow motion: the film plays 2.4 times slower. Time-lapse: one picture every few seconds, played at 24 a second.
 #include <stdio.h>
@@ -132,8 +132,11 @@ bool link_rec_start(int mode, int interval, char *path_out, int path_size)
     memset(c, 0, sizeof(*c));
     memset(&rec, 0, sizeof(rec));
     const char *prefix = mode == LKR_SLOWMO ? "SLOWMO_" : mode == LKR_TIMELAPSE ? "TIMELAPSE_" : "VID_";
-    mkdir("/sd/videos", 0777);
-    snprintf(rec.path, sizeof(rec.path), "/videos/%s%04d.mp4", prefix, link_next_number("/sd/videos", prefix));
+    // camera videos go into recordings/video, time-lapses into recordings/timelapse
+    const char *dir = mode == LKR_TIMELAPSE ? "/sd/recordings/timelapse" : "/sd/recordings/video";
+    mkdir("/sd/recordings", 0777);
+    mkdir(dir, 0777);
+    snprintf(rec.path, sizeof(rec.path), "%s/%s%04d.mp4", dir + 3, prefix, link_next_number(dir, prefix));
     char path[64];
     snprintf(path, sizeof(path), "/sd%s", rec.path);
     if (!link_cam_live()) return false;

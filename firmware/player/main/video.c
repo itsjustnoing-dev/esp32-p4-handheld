@@ -27,13 +27,15 @@
 static const char *TAG = "video";
 #define VIDEOS_DIR "/sd/videos"
 
-typedef struct { char *name; bool mp4; } vfile_t;   // the name without .mjpeg / .mp4
+typedef struct { char *name; bool mp4; const char *dir; } vfile_t;   // the name without .mjpeg / .mp4, and its folder
+// videos from the PC, then the camera's own recordings
+static const char *const VIDEO_DIRS[] = {VIDEOS_DIR, "/sd/recordings/video", "/sd/recordings/timelapse"};
 static vfile_t *files;
 static int count;
 
 static int cmp(const void *a, const void *b) { return strcasecmp(((const vfile_t *)a)->name, ((const vfile_t *)b)->name); }
 
-static void add_file(const char *name, size_t len, bool mp4)
+static void add_file(const char *name, size_t len, bool mp4, const char *dir)
 {
     static int cap;
     if (!files) cap = 0;
@@ -46,11 +48,12 @@ static void add_file(const char *name, size_t len, bool mp4)
     }
     files[count].name = strndup(name, len);
     files[count].mp4 = mp4;
+    files[count].dir = dir;
     if (files[count].name) count++;
 }
 static void file_path(char *out, size_t n, const vfile_t *v)
 {
-    snprintf(out, n, VIDEOS_DIR "/%s.%s", v->name, v->mp4 ? "mp4" : "mjpeg");
+    snprintf(out, n, "%s/%s.%s", v->dir, v->name, v->mp4 ? "mp4" : "mjpeg");
 }
 
 static void thumbs_reset(int n);
@@ -64,18 +67,21 @@ int video_scan(void)
     free(files);
     files = NULL;
     count = 0;
-    DIR *d = opendir(VIDEOS_DIR);
-    struct dirent *e;
-    while (d && (e = readdir(d)))
+    for (int k = 0; k < (int)(sizeof(VIDEO_DIRS) / sizeof(VIDEO_DIRS[0])); k++)
     {
-        size_t len = strlen(e->d_name);
-        if (e->d_name[0] == '.') continue;
-        if (len >= 7 && !strcasecmp(e->d_name + len - 6, ".mjpeg")) add_file(e->d_name, len - 6, false);
+        DIR *d = opendir(VIDEO_DIRS[k]);
+        struct dirent *e;
+        while (d && (e = readdir(d)))
+        {
+            size_t len = strlen(e->d_name);
+            if (e->d_name[0] == '.') continue;
+            if (len >= 7 && !strcasecmp(e->d_name + len - 6, ".mjpeg")) add_file(e->d_name, len - 6, false, VIDEO_DIRS[k]);
 #ifdef HAVE_MP4
-        else if (len >= 5 && !strcasecmp(e->d_name + len - 4, ".mp4")) add_file(e->d_name, len - 4, true);
+            else if (len >= 5 && !strcasecmp(e->d_name + len - 4, ".mp4")) add_file(e->d_name, len - 4, true, VIDEO_DIRS[k]);
 #endif
+        }
+        if (d) closedir(d);
     }
-    if (d) closedir(d);
     if (count) qsort(files, count, sizeof(vfile_t), cmp);
     thumbs_reset(count);
     xSemaphoreGive(th_lock);
@@ -86,6 +92,7 @@ int video_scan(void)
 
 int video_count(void) { return count; }
 const char *video_name(int i) { return (i >= 0 && i < count) ? files[i].name : NULL; }
+static const char *video_dir(int i) { return (i >= 0 && i < count) ? files[i].dir : VIDEOS_DIR; }
 bool video_is_mp4(int i) { return i >= 0 && i < count && files[i].mp4; }
 
 static const char *play_error;
@@ -658,7 +665,7 @@ video_result_t video_play(int index, int *volume, void (*volume_changed)(int))
 
     // pictures per second: 24, unless NAME.fps says otherwise (the camera writes one for slow motion)
     int fps = VIDEO_FPS;
-    snprintf(path, sizeof(path), VIDEOS_DIR "/%s.fps", name);
+    snprintf(path, sizeof(path), "%s/%s.fps", video_dir(index), name);
     FILE *ff = fopen(path, "r");
     if (ff) { int v = 0; if (fscanf(ff, "%d", &v) == 1 && v >= 1 && v <= 60) fps = v; fclose(ff); }
     file_path(path, sizeof(path), &files[index]);
@@ -736,10 +743,10 @@ video_result_t video_play(int index, int *volume, void (*volume_changed)(int))
         if (vm->audio.n) { audio_play_file(path, KIND_M4A); has_audio = true; }   // the sound is in the same file
         else audio_stop();
     }
-    else if (snprintf(path, sizeof(path), VIDEOS_DIR "/%s.mp3", name) > 0 && stat(path, &stt) == 0) { audio_play_file(path, KIND_MP3); has_audio = true; }
+    else if (snprintf(path, sizeof(path), "%s/%s.mp3", video_dir(index), name) > 0 && stat(path, &stt) == 0) { audio_play_file(path, KIND_MP3); has_audio = true; }
     else
     {
-        snprintf(path, sizeof(path), VIDEOS_DIR "/%s.wav", name);
+        snprintf(path, sizeof(path), "%s/%s.wav", video_dir(index), name);
         if (stat(path, &stt) == 0) { audio_play_file(path, KIND_WAV); has_audio = true; }
         else audio_stop();
     }

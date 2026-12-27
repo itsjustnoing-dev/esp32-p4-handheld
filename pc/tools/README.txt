@@ -10,12 +10,10 @@ VIDEOS FOR THE ESP32 MEDIA PLAYER
 
 1. Drop any videos (MP4, MOV, MKV, AVI, WEBM...) into the VIDEO-IN folder.
 
-2. Run the converter:
-     Windows : double-click  "Convert videos (Windows).bat"
-     Mac     : double-click  "Convert videos (Mac).command"   (first time: right-click > Open)
-     Linux   : bash convert-videos.sh
-   (Still using the old ESP32-S3 board? "Convert videos - OLD board (Windows).bat",
-    or: bash convert-videos.sh old. That makes NAME.mjpeg + NAME.mp3 instead.)
+2. Run the converter: double-click  "Convert videos (Windows).bat"
+   (Want MJPEG instead? Double-click "Convert videos - MJPEG (Windows).bat".
+    That makes NAME.mjpeg + NAME.mp3.)
+   Everything here is for Windows: .bat files to double-click, and the .ps1 scripts they start.
 
    The first time it may ask to install ffmpeg (free, it does the converting). Say yes.
 

@@ -426,12 +426,13 @@ void app_timelapse(void)
             else if (guard) { mkdir("/sd/pictures", 0777); mkdir("/sd/pictures/guard", 0777); run = true; }
             else
             {
-                mkdir("/sd/videos", 0777);
-                int k = free_number("/sd/videos/LAPSE_%04d.mjpeg");
-                snprintf(path, sizeof(path), "/sd/videos/LAPSE_%04d.fps", k);
+                mkdir("/sd/recordings", 0777);
+                mkdir("/sd/recordings/timelapse", 0777);
+                int k = free_number("/sd/recordings/timelapse/LAPSE_%04d.mjpeg");
+                snprintf(path, sizeof(path), "/sd/recordings/timelapse/LAPSE_%04d.fps", k);
                 FILE *q = fopen(path, "w");                  // the player shows it at 15 pictures a second
                 if (q) { fprintf(q, "15\n"); fclose(q); }
-                snprintf(path, sizeof(path), "/sd/videos/LAPSE_%04d.mjpeg", k);
+                snprintf(path, sizeof(path), "/sd/recordings/timelapse/LAPSE_%04d.mjpeg", k);
                 f = fopen(path, "wb");
                 run = f != NULL;
                 if (!f) { snprintf(note, sizeof(note), "The SD card doesn't want to write"); note_until = now + 2500; }

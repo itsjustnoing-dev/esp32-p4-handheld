@@ -224,7 +224,7 @@ void sys_reset(void)
 
 unsigned char sys_madctl(int r)
 {
-    static const unsigned char m[3] = {0x68, 0x08, 0xC8};
+    static const unsigned char m[3] = {0xA8, 0xC8, 0x08};   // this screen = the old one turned half around; the hub adds its own "Turn" fix
     return m[r >= 0 && r < 3 ? r : 0] ^ (sys_on(SYS_FLIP) ? 0xC0 : 0);   // (both directions mirrored = half a turn)
 }
 
